@@ -2,7 +2,6 @@
 
 require 'legion/extensions/llm'
 require 'legion/extensions/llm/openai/provider'
-require 'legion/extensions/llm/openai/translator'
 require 'legion/extensions/llm/openai/chatgpt/auth'
 require 'legion/extensions/llm/openai/chatgpt/provider'
 require 'legion/extensions/llm/openai/instance_discovery'

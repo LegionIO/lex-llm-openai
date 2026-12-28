@@ -168,12 +168,6 @@ module Legion
             config.openai_api_base || DEFAULT_ENDPOINT
           end
 
-          # Canonical translator instance - the provider boundary contract.
-          # Created lazily; delegate translation to the Translator class.
-          def translator
-            @translator ||= Translator.new(api_base: api_base, headers: headers)
-          end
-
           def headers
             identity_headers.merge({
               'Authorization' => "Bearer #{config.openai_api_key}",

@@ -5,6 +5,9 @@
 ### Added
 - Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests.
 
+### Removed
+- Remove the unused `Openai::Translator` and `Provider#translator`. API-key requests already use `lex-llm`'s `OpenAICompatible` adapter.
+
 ## [0.6.8] - 2026-12-18
 
 ### Dependencies
