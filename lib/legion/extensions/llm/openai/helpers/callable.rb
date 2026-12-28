@@ -21,13 +21,7 @@ module Legion
           # is absent in a standalone load) does not prevent specs from loading it.
           class Callable
             include Legion::Logging::Helper
-
-            # Keys the base Provider exposes as named kwargs for the
-            # completion operations. Anything else the fleet passes (sampling
-            # scalars, `temperature` — a Canonical::Params member, 05 O4) is
-            # folded into Canonical::Params at the dispatch boundary.
-            COMPLETION_NAMED_KEYS = %i[tools schema thinking tool_prefs headers].freeze
-            EMBED_NAMED_KEYS = %i[dimensions headers].freeze
+            include Legion::Extensions::Llm::Fleet::CallableParams
 
             def initialize(instance_cfg:, provider: nil, **)
               normalized = Legion::Extensions::Llm::Openai::InstanceDiscovery.normalize_instance_config(instance_cfg)
@@ -68,24 +62,22 @@ module Legion
               # Canonical::Message objects only. Hash/legacy shapes are the
               # bypass class — reject loudly, never coerce.
               provider.enforce_canonical_messages!(messages)
-              named, params = split_fleet_kwargs(rest, COMPLETION_NAMED_KEYS)
-              provider.chat(messages, model: model, params: canonical_params(params), **named)
+              provider.chat(messages, model: model, **completion_kwargs(**rest))
             end
 
             def stream_chat(messages, model:, **rest, &)
               provider.enforce_canonical_messages!(messages)
-              named, params = split_fleet_kwargs(rest, COMPLETION_NAMED_KEYS)
-              provider.stream_chat(messages, model: model, params: canonical_params(params), **named, &)
+              provider.stream_chat(messages, model: model, **completion_kwargs(**rest), &)
             end
 
             def embed(text:, model:, **rest)
-              named, params = split_fleet_kwargs(rest, EMBED_NAMED_KEYS)
+              named, params = split_fleet_kwargs(options: rest, named_keys: %i[dimensions headers])
               provider.embed(text: text, model: model, params: params, **named)
             end
 
             def count_tokens(messages:, model:, **rest)
               provider.enforce_canonical_messages!(messages)
-              _named, params = split_fleet_kwargs(rest, [])
+              _named, params = split_fleet_kwargs(options: rest)
               provider.count_tokens(messages: messages, model: model, params: params)
             end
 
@@ -112,26 +104,6 @@ module Legion
                 kind: error.kind, reason: error.message, retry_after: error.retry_after,
                 quota_domain: quota_domain, metadata: error.metadata
               )
-            end
-
-            private
-
-            # The 0.8.0 completion funnel receives canonical values only
-            # (08 F3): the folded wire params become a Canonical::Params at
-            # the dispatch boundary — temperature is a params member (05 O4),
-            # never a kwarg.
-            def canonical_params(params)
-              Legion::Extensions::Llm::Canonical::Params.from_hash(params)
-            end
-
-            # Split the fleet's **rest into the base Provider's named kwargs
-            # and a payload params hash (any passed :params merged with
-            # unknown keys).
-            def split_fleet_kwargs(rest, named_keys)
-              named = rest.slice(*named_keys)
-              extra = rest.reject { |key, _| named.key?(key) }
-              params = (extra.delete(:params) || {}).to_h.merge(extra)
-              [named, params]
             end
           end
         end
