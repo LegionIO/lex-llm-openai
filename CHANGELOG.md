@@ -15,6 +15,7 @@
 ### Removed
 - Remove the unused `Openai::Translator` and `Provider#translator`. API-key requests already use `lex-llm`'s `OpenAICompatible` adapter.
 - Remove redundant chat and image URL helpers. The shared adapter owns endpoint selection.
+- Remove the unused `Provider#retrieve_model` request path.
 
 ## [0.6.8] - 2026-12-18
 

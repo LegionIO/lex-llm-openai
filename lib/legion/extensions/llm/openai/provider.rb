@@ -9,7 +9,6 @@ module Legion
         # OpenAI provider implementation for the Legion::Extensions::Llm base provider contract.
         class Provider < Legion::Extensions::Llm::Provider
           include Legion::Extensions::Llm::Provider::OpenAICompatible
-          include Legion::Logging::Helper
 
           # ── Static capability map for known OpenAI model families ──────
           # Maps model-id prefixes to a set of capabilities, modality
@@ -174,14 +173,6 @@ module Legion
               'OpenAI-Organization' => config.openai_organization_id,
               'OpenAI-Project' => config.openai_project_id
             }.compact)
-          end
-
-          def retrieve_model(model)
-            log.debug { "Retrieving OpenAI model: #{model}" }
-            connection.get("#{models_url}/#{model}").body
-          rescue StandardError => e
-            handle_exception(e, level: :error, handled: false, operation: 'retrieve_model')
-            raise
           end
 
           # The read path is the base discover_offerings (07 C5): activated
