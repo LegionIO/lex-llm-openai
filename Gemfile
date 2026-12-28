@@ -4,10 +4,10 @@ source 'https://rubygems.org'
 
 gemspec
 
-# Resolve the adjacent shared-core checkout when present, including its required
-# 0.8.5 TLS verification setting for native ChatGPT subscription connections.
+# Use the pinned CI companion or the adjacent development checkout when available.
 group :test do
-  lex_llm_path = File.expand_path('../lex-llm', __dir__)
+  lex_llm_path = File.expand_path('.ci-dependencies/lex-llm', __dir__)
+  lex_llm_path = File.expand_path('../lex-llm', __dir__) unless Dir.exist?(lex_llm_path)
   gem 'lex-llm', path: lex_llm_path if Dir.exist?(lex_llm_path)
 end
 

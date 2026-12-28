@@ -15,7 +15,6 @@ module Legion
             DEFAULT_ENDPOINT = 'https://chatgpt.com/backend-api/'
             CLIENT_VERSION = '0.180.0'
             ORIGINATOR = 'legion'
-            MINIMUM_SHARED_VERSION = Gem::Version.new('0.8.5')
             MAX_ERROR_BYTES = 65_536
             HIDDEN_VISIBILITIES = %w[hide hidden].freeze
 
@@ -151,9 +150,6 @@ module Legion
             end
 
             def verify_transport_configuration!
-              unless Gem::Version.new(Legion::Extensions::Llm::VERSION) >= MINIMUM_SHARED_VERSION
-                raise Legion::Extensions::Llm::ConfigurationError, 'ChatGPT subscriptions require lex-llm >= 0.8.5'
-              end
               return if Legion::Settings.dig(:extensions, :llm, :ssl, :verify) == true
 
               raise Legion::Extensions::Llm::ConfigurationError,

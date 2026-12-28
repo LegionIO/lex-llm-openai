@@ -41,7 +41,7 @@ The provider owns login, refresh, status, and logout. The CLI companion is track
 
 ### Configuration and TLS
 
-Subscription catalog and inference requests require **`lex-llm >= 0.8.5`** and **`extensions.llm.ssl.verify: true`**. The shared default remains `false`; subscription execution fails clearly unless it is explicitly enabled. There is no provider-local TLS-verification override.
+Subscription catalog and inference requests require **`lex-llm >= 0.8.14`** and **`extensions.llm.ssl.verify: true`**. The shared default remains `false`; subscription execution fails clearly unless it is explicitly enabled. There is no provider-local TLS-verification override.
 
 Merge this into the normal Legion settings tree:
 
@@ -150,19 +150,18 @@ Native logins add candidates under their exact operator names. Explicit `enabled
 
 This implementation has local HTTP-fixture proof, not authenticated upstream compatibility certification. Release remains gated by:
 
-1. Shared TLS setting delivery: [lex-llm#51](https://github.com/LegionIO/lex-llm/pull/51), with verification explicitly enabled.
+1. Release of `lex-llm` 0.8.14 with the shared provider helpers from [lex-llm#62](https://github.com/LegionIO/lex-llm/pull/62).
 2. CLI connection/status/disconnect integration: [LegionIO#249](https://github.com/LegionIO/LegionIO/issues/249).
-3. Shared `lex-llm` fleet tool-definition rehydration: serialized tool hashes currently reach the strict provider boundary without becoming `Canonical::ToolDefinition` values.
-4. Shared `legion-llm` native tool-loop preservation of encrypted reasoning metadata, and client stream adaptation of Hash tool fragments. The current runtime drops that state at those two boundaries.
-5. Authorized live browser/device login, restart/refresh/logout, account catalog, ordinary/streaming inference, and multi-turn tool verification.
+3. Verify encrypted reasoning and streamed tool fragments through the shared `legion-llm` tool loop and client adapters.
+4. Authorized live browser/device login, restart/refresh/logout, account catalog, ordinary/streaming inference, and multi-turn tool verification.
 
 The provider does not bypass these shared boundaries. [Issue #16](https://github.com/LegionIO/lex-llm-openai/issues/16) remains the end-to-end acceptance tracker.
 
 ## Development
 
-Runtime dependencies include `lex-llm >= 0.8.5`, `legion-settings >= 1.4.2`, `legion-transport >= 1.4.14`, `legion-json >= 1.2.1`, and `legion-logging >= 1.5.0`. There is no runtime dependency on `legion-llm`.
+Runtime dependencies include `lex-llm >= 0.8.14`, `legion-settings >= 1.4.2`, `legion-transport >= 1.4.14`, `legion-json >= 1.2.1`, and `legion-logging >= 1.5.0`. There is no runtime dependency on `legion-llm`.
 
-The test bundle resolves the adjacent `lex-llm` checkout when available. Native regressions use synthetic credentials, real temporary stores, local HTTP peers, and real shared provider/fleet boundaries; no real account is needed.
+The test bundle uses the pinned CI companion or an adjacent `lex-llm` checkout when available. Native regressions use synthetic credentials, real temporary stores, local HTTP peers, and real shared provider/fleet boundaries; no real account is needed.
 
 ```sh
 bundle install
