@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'legion/extensions/llm'
 require_relative 'auth'
 require_relative 'translator'
@@ -21,6 +22,11 @@ module Legion
             class << self
               def slug = 'openai'
               def configuration_requirements = %i[instance_id account_id auth_mode]
+
+              def quota_domain(instance_cfg:, **)
+                identity = Legion::JSON.dump([instance_cfg.fetch(:account_id), instance_cfg[:workspace_id]])
+                "chatgpt:#{::Digest::SHA256.hexdigest(identity)}"
+              end
             end
 
             def api_base

@@ -95,9 +95,8 @@ module Legion
               end
 
               if error.kind == :rate_limited && @instance_cfg[:auth_mode] == :chatgpt
-                identity = Legion::JSON.dump([@instance_cfg.fetch(:account_id), @instance_cfg[:workspace_id]])
                 quota_domain = Legion::Extensions::Llm::Routing::QuotaDomainKey.new(
-                  provider_family: :openai, opaque_id: "chatgpt:#{::Digest::SHA256.hexdigest(identity)}"
+                  provider_family: :openai, opaque_id: @provider_class.quota_domain(instance_cfg: @instance_cfg)
                 )
               end
               Legion::Extensions::Llm::Routing::ProviderOutcome.new(

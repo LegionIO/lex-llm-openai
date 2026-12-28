@@ -95,7 +95,8 @@ module Legion
             def derive_physical_id(instance_cfg:)
               host_port = extract_host_port(url: catalog_base_url(instance_cfg: instance_cfg))
               if instance_cfg[:auth_mode] == :chatgpt
-                return "#{host_port}/#{chatgpt_quota_domain(instance_cfg: instance_cfg)}"
+                domain = Legion::Extensions::Llm::Openai::Chatgpt::Provider.quota_domain(instance_cfg: instance_cfg)
+                return "#{host_port}/#{domain}"
               end
 
               parts = [host_port]
@@ -180,7 +181,7 @@ module Legion
 
             def build_quota_domains(instance_cfg:, operations:)
               if instance_cfg[:auth_mode] == :chatgpt
-                domain_id = chatgpt_quota_domain(instance_cfg: instance_cfg)
+                domain_id = Legion::Extensions::Llm::Openai::Chatgpt::Provider.quota_domain(instance_cfg: instance_cfg)
                 return operations.each_key.to_h { |op| [op, domain_id] }
               end
 
@@ -190,11 +191,6 @@ module Legion
 
               domain_id = non_blank_string?(project) ? "org:#{org.strip}/proj:#{project.strip}" : "org:#{org.strip}"
               operations.each_key.to_h { |op| [op, domain_id] }
-            end
-
-            def chatgpt_quota_domain(instance_cfg:)
-              identity = Legion::JSON.dump([instance_cfg.fetch(:account_id), instance_cfg[:workspace_id]])
-              "chatgpt:#{::Digest::SHA256.hexdigest(identity)}"
             end
 
             def build_offering_metadata(model_id:, instance_key:, instance_cfg:)
