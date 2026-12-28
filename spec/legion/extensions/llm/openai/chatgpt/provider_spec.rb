@@ -45,9 +45,15 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
       output_tokens_details: { reasoning_tokens: 3 } }
   end
 
+  around do |example|
+    saved = Legion::Settings.loader.settings[:extensions]
+    Legion::Settings.loader.settings[:extensions] = { llm: { ssl: { verify: true } } }
+    example.run
+  ensure
+    Legion::Settings.loader.settings[:extensions] = saved
+  end
+
   before do
-    allow(Legion::Settings).to receive(:dig).and_call_original
-    allow(Legion::Settings).to receive(:dig).with(:extensions, :llm, :ssl, :verify).and_return(true)
     allow(auth).to receive(:credentials).with(**binding).and_return(credentials)
   end
 
@@ -243,7 +249,9 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
   end
 
   it 'requires verified shared TLS before touching credentials' do
-    allow(Legion::Settings).to receive(:dig).with(:extensions, :llm, :ssl, :verify).and_return(false)
+    Legion::Extensions::Llm.settings[:ssl][:verify] = false
+    expect { described_class.new(config) }.to raise_error(Legion::Extensions::Llm::ConfigurationError)
+    Legion::Extensions::Llm.settings.delete(:ssl)
     expect { described_class.new(config) }.to raise_error(Legion::Extensions::Llm::ConfigurationError)
     expect(auth).not_to have_received(:credentials)
   end

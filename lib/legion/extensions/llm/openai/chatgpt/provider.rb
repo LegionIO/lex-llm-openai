@@ -156,7 +156,8 @@ module Legion
             end
 
             def verify_transport_configuration!
-              return if Legion::Settings.dig(:extensions, :llm, :ssl, :verify) == true
+              ssl = Legion::Extensions::Llm.settings[:ssl]
+              return if ssl && ssl[:verify] == true
 
               raise Legion::Extensions::Llm::ConfigurationError,
                     'ChatGPT subscriptions require extensions.llm.ssl.verify: true'
