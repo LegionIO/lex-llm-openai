@@ -126,6 +126,16 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
     expect(auth).to have_received(:credentials).with(**binding).twice
   end
 
+  it 'rejects invalid subscription usage at the provider boundary' do
+    [{ input_tokens: -1 }, { output_tokens: '8' }, { input_tokens_details: [] }].each do |invalid|
+      response = { id: 'resp_fixture', model: model, status: 'completed', output: [text_item], usage: invalid }
+      fixture.reply(body: event(value: { type: 'response.completed', response: response }))
+      expect { provider.complete(messages, model: model) }.to raise_error(error_class) do |error|
+        expect(error.kind).to eq(:malformed_output)
+      end
+    end
+  end
+
   it 'preserves tool correlation and opaque reasoning through a second real request' do
     fixture.reply(body: tool_response_stream)
     fixture.reply(body: completed_stream(output: [text_item]))

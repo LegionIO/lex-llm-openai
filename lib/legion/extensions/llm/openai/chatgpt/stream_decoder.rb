@@ -392,21 +392,15 @@ module Legion
               return nil if value.nil?
 
               malformed!('Malformed subscription usage') unless value.is_a?(Hash)
-              fields = usage_fields(value: value)
-              malformed!('Invalid subscription token count') unless fields.values.all? do |count|
-                count.nil? || (count.is_a?(Integer) && !count.negative?)
+              usage = Legion::Extensions::Llm::Provider::OpenAICompatible.parse_usage(
+                usage: Legion::Extensions::Llm::Utils.deep_stringify_keys(value)
+              )
+              if usage && usage.to_h.values.grep(Integer).any?(&:negative?)
+                malformed!('Invalid subscription token count')
               end
-              Legion::Extensions::Llm::Canonical::Usage.build(**fields)
-            end
-
-            def usage_fields(value:)
-              input_details = value[:input_tokens_details] || {}
-              output_details = value[:output_tokens_details] || {}
-              unless input_details.is_a?(Hash) && output_details.is_a?(Hash)
-                malformed!('Malformed subscription usage details')
-              end
-              { input_tokens: value[:input_tokens], output_tokens: value[:output_tokens],
-                cache_read_tokens: input_details[:cached_tokens], thinking_tokens: output_details[:reasoning_tokens] }
+              usage
+            rescue ArgumentError, TypeError
+              malformed!('Malformed subscription usage')
             end
 
             def emit(type:, metadata: {}, **fields)
