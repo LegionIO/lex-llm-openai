@@ -5,6 +5,9 @@
 ### Added
 - Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests.
 
+### Fixed
+- Preserve `lex-llm` error kinds for API-key dispatch, including authentication, billing, and rate limits. Outcome reasons now use exception class names instead of upstream response text.
+
 ### Removed
 - Remove the unused `Openai::Translator` and `Provider#translator`. API-key requests already use `lex-llm`'s `OpenAICompatible` adapter.
 
