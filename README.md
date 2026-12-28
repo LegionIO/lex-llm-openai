@@ -1,6 +1,6 @@
 # lex-llm-openai
 
-OpenAI provider extension for LegionIO. Version **0.6.8**.
+OpenAI provider extension for LegionIO. Version **0.7.0**.
 
 **Namespace:** `Legion::Extensions::Llm::Openai`  
 **Load:** `require 'legion/extensions/llm/openai'`

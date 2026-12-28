@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0] - 2026-12-28
+
+### Added
+- Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests.
+
 ## [0.6.8] - 2026-12-18
 
 ### Dependencies
