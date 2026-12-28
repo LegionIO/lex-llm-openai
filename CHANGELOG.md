@@ -17,6 +17,7 @@
 - Use one account and workspace quota domain calculation for inventory and rate-limit outcomes.
 - Read TLS verification from the shared LLM settings. Disabled or missing verification still blocks subscription requests.
 - Report malformed HTTP error details through framework logging without including upstream bodies or header values. Credential store warnings omit filesystem paths.
+- Load the subscription components by their gem paths.
 
 ### Removed
 - Remove the unused `Openai::Translator` and `Provider#translator`. API-key requests already use `lex-llm`'s `OpenAICompatible` adapter.

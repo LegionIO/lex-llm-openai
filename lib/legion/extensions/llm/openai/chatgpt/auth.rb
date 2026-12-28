@@ -4,10 +4,10 @@ require 'digest'
 require 'securerandom'
 require 'legion/logging'
 require 'legion/extensions/llm/credential_sources'
-require_relative 'credential_store'
-require_relative 'oauth_http'
-require_relative 'browser_callback'
-require_relative 'token_bundle'
+require 'legion/extensions/llm/openai/chatgpt/credential_store'
+require 'legion/extensions/llm/openai/chatgpt/oauth_http'
+require 'legion/extensions/llm/openai/chatgpt/browser_callback'
+require 'legion/extensions/llm/openai/chatgpt/token_bundle'
 
 module Legion
   module Extensions

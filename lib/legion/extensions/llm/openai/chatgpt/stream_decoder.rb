@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require 'event_stream_parser'
-require_relative 'wire_errors'
-require_relative 'translator'
+require 'legion/extensions/llm/openai/chatgpt/wire_errors'
+require 'legion/extensions/llm/openai/chatgpt/translator'
 
 module Legion
   module Extensions

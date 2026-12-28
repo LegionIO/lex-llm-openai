@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 require 'time'
-require_relative 'error'
+require 'legion/extensions/llm'
+require 'legion/extensions/llm/openai/chatgpt/error'
 
 module Legion
   module Extensions

@@ -3,7 +3,7 @@
 require 'socket'
 require 'uri'
 require 'openssl'
-require_relative 'error'
+require 'legion/extensions/llm/openai/chatgpt/error'
 
 module Legion
   module Extensions

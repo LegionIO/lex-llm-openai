@@ -2,7 +2,7 @@
 
 require 'base64'
 require 'legion/json'
-require_relative 'error'
+require 'legion/extensions/llm/openai/chatgpt/error'
 
 module Legion
   module Extensions

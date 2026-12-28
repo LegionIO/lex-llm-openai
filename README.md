@@ -2,7 +2,8 @@
 
 OpenAI provider extension for LegionIO. Version **0.7.0**.
 
-**Namespace:** `Legion::Extensions::Llm::Openai`  
+**Namespace:** `Legion::Extensions::Llm::Openai`
+
 **Load:** `require 'legion/extensions/llm/openai'`
 
 Two authentication modes share the `:openai` family but remain independently named and selected:

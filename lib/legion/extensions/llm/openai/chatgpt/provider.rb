@@ -2,9 +2,9 @@
 
 require 'digest'
 require 'legion/extensions/llm'
-require_relative 'auth'
-require_relative 'translator'
-require_relative 'stream_decoder'
+require 'legion/extensions/llm/openai/chatgpt/auth'
+require 'legion/extensions/llm/openai/chatgpt/translator'
+require 'legion/extensions/llm/openai/chatgpt/stream_decoder'
 
 module Legion
   module Extensions
