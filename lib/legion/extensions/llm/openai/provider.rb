@@ -176,12 +176,6 @@ module Legion
             }.compact)
           end
 
-          def chat_url = completion_url
-          def image_generation_url = '/v1/images/generations'
-          def image_edit_url = '/v1/images/edits'
-          def image_variation_url = '/v1/images/variations'
-          def images_url(with: nil, mask: nil) = super
-
           def retrieve_model(model)
             log.debug { "Retrieving OpenAI model: #{model}" }
             connection.get("#{models_url}/#{model}").body

@@ -44,7 +44,12 @@ RSpec.describe Legion::Extensions::Llm::Openai do
   it 'exposes OpenAI endpoint helpers' do
     expect(provider.api_base).to eq('https://api.openai.com')
     expect(provider.headers).to include('Authorization' => 'Bearer test-key')
-    expect(endpoint_helpers).to eq(expected_endpoint_helpers)
+    expect(provider.endpoint_manifest).to include(
+      completion: '/v1/chat/completions', stream: '/v1/chat/completions', models: '/v1/models',
+      embeddings: '/v1/embeddings', moderation: '/v1/moderations', images: '/v1/images/generations',
+      transcription: '/v1/audio/transcriptions'
+    )
+    expect(provider.images_url(with: 'image.png', mask: nil)).to eq('/v1/images/edits')
   end
 
   it 'maps chat completion payloads through the shared Legion::Extensions::Llm provider adapter' do
@@ -155,38 +160,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
         tier: :frontier
       )
     end
-  end
-
-  def endpoint_helpers
-    [
-      provider.chat_url,
-      provider.stream_url,
-      *model_endpoint_helpers,
-      *image_endpoint_helpers,
-      provider.transcription_url
-    ]
-  end
-
-  def model_endpoint_helpers
-    [provider.models_url, provider.embedding_url(model: 'text-embedding-3-small'), provider.moderation_url]
-  end
-
-  def image_endpoint_helpers
-    [provider.images_url, provider.images_url(with: 'image.png'), provider.image_variation_url]
-  end
-
-  def expected_endpoint_helpers
-    [
-      '/v1/chat/completions',
-      '/v1/chat/completions',
-      '/v1/models',
-      '/v1/embeddings',
-      '/v1/moderations',
-      '/v1/images/generations',
-      '/v1/images/edits',
-      '/v1/images/variations',
-      '/v1/audio/transcriptions'
-    ]
   end
 
   def chat_payload
