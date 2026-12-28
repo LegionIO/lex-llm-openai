@@ -293,6 +293,21 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
       end
   end
 
+  it 'keeps invalid response details and retry hints out of exception reports' do
+    errors = Legion::Extensions::Llm::Openai::Chatgpt::WireErrors
+    allow(errors).to receive(:handle_exception).and_call_original
+    fixture.reply(status: 429, content_type: 'text/plain', body: 'private-body',
+                  headers: { 'Retry-After' => 'private-header' })
+    expect { provider.complete(messages, model: model) }.to raise_error(error_class) do |error|
+      expect(error.kind).to eq(:rate_limited)
+      expect(error.retry_after).to be_nil
+    end
+    expect(errors).to have_received(:handle_exception).twice do |exception, **|
+      expect(exception.message).not_to include('private')
+      expect(exception.cause).to be_nil
+    end
+  end
+
   it 'preserves quota reset facts without exposing upstream body or token text' do
     body = Legion::JSON.dump(error: { type: 'usage_limit_reached', resets_in_seconds: 120,
                                       message: 'secret fixture-access' })

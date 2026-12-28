@@ -10,6 +10,8 @@ module Legion
         module Chatgpt
           # Only allowlisted protocol codes and numeric quota facts leave this boundary.
           module WireErrors
+            extend Legion::Logging::Helper
+
             CODES = {
               'usage_limit_reached' => :rate_limited, 'rate_limit_exceeded' => :rate_limited,
               'usage_not_included' => :billing, 'turn_rate_limit_exceeded' => :rate_limited,
@@ -79,7 +81,8 @@ module Legion
             rescue Legion::JSON::ParseError
               # HTTP status remains authoritative even when its optional JSON
               # error detail is absent, truncated, or replaced by an HTML proxy page.
-              Legion::Logging.debug('ChatGPT returned non-JSON HTTP error details')
+              handle_exception(Legion::JSON::ParseError.new('Non-JSON ChatGPT error details'),
+                               level: :warn, operation: 'chatgpt.parse_error')
               {}
             end
 
@@ -104,7 +107,8 @@ module Legion
               [::Time.httpdate(value.to_s).to_f - ::Time.now.to_f, 0].max
             rescue ArgumentError
               # An invalid retry hint must not replace the authoritative HTTP failure.
-              Legion::Logging.debug('ChatGPT ignored an invalid Retry-After header')
+              handle_exception(ArgumentError.new('Invalid ChatGPT Retry-After header'),
+                               level: :warn, operation: 'chatgpt.retry_delay')
               nil
             end
           end

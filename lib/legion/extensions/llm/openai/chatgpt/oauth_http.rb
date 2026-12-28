@@ -14,6 +14,8 @@ module Legion
         module Chatgpt
           # Performs bounded OAuth exchanges with system-trusted TLS and no transport retries.
           class OAuthHttp
+            include Legion::Logging::Helper
+
             ORIGIN = 'https://auth.openai.com'
             PATHS = %w[/oauth/token /api/accounts/deviceauth/usercode /api/accounts/deviceauth/token].freeze
             MAX_BODY_BYTES = 262_144
@@ -107,7 +109,8 @@ module Legion
                 ), cause: nil
               end
 
-              Legion::Logging.debug('ChatGPT OAuth rejected a request with a non-JSON error body')
+              handle_exception(Legion::JSON::ParseError.new('Non-JSON OAuth error response'),
+                               level: :warn, operation: 'chatgpt.oauth_response')
               {}
             end
           end
