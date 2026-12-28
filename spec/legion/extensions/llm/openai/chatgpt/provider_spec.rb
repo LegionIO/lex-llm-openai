@@ -273,6 +273,18 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
     expect { provider.catalog }.to raise_error(error_class) { |error| expect(error.kind).to eq(:malformed_output) }
   end
 
+  it 'uses shared HTTP outcomes unless ChatGPT supplies a more specific failure' do
+    [[401, {}, :authentication], [404, {}, :model_missing], [408, {}, :timeout], [422, {}, :invalid_request],
+     [429, {}, :rate_limited], [429, { code: 'insufficient_quota' }, :billing], [529, {}, :overloaded]]
+      .each do |status, detail, kind|
+        fixture.reply(status: status, content_type: 'application/json', body: Legion::JSON.dump({ error: detail }))
+        expect { provider.complete(messages, model: model) }.to raise_error(error_class) do |error|
+          expect(error.kind).to eq(kind)
+          expect(error.metadata[:http_status]).to eq(status)
+        end
+      end
+  end
+
   it 'preserves quota reset facts without exposing upstream body or token text' do
     body = Legion::JSON.dump(error: { type: 'usage_limit_reached', resets_in_seconds: 120,
                                       message: 'secret fixture-access' })

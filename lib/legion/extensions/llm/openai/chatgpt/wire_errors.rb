@@ -22,16 +22,17 @@ module Legion
               'invalid_request_error' => :invalid_request, 'unsupported_parameter' => :invalid_request,
               'content_filter' => :safety_refusal
             }.freeze
-            STATUS_KINDS = { 400 => :invalid_request, 401 => :authentication, 402 => :billing, 403 => :authorization,
-                             404 => :model_missing, 408 => :timeout, 422 => :invalid_request, 429 => :rate_limited,
-                             529 => :overloaded }.freeze
+            STATUS_KINDS = { 404 => :model_missing, 408 => :timeout, 422 => :invalid_request }.freeze
 
             module_function
 
-            def raise_response!(status:, body:, headers: {})
+            def raise_response!(status:, body:, headers: {}, **)
               error = error_details(body: body)
               code = [error[:code], error[:type]].find { |value| CODES.key?(value) }
-              kind = CODES[code] || STATUS_KINDS[status] || :provider_error
+              kind = CODES[code] || STATUS_KINDS[status]
+              kind ||= Legion::Extensions::Llm::Routing::ProviderOutcome.kind_for(
+                Legion::Extensions::Llm::ErrorMiddleware.error_for(status: status)
+              )
               metadata = error_metadata(status: status, code: code, error: error, headers: headers)
               raise Legion::Extensions::Llm::Openai::Chatgpt::Error.new(
                 message: "ChatGPT subscription request failed (#{kind})", kind: kind,

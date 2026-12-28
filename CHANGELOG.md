@@ -12,6 +12,7 @@
 - Preserve `lex-llm` error kinds for API-key dispatch, including authentication, billing, and rate limits. Outcome reasons now use exception class names instead of upstream response text.
 - Parse completed ChatGPT tool arguments with the shared parser so both OpenAI paths return string keys.
 - Use the shared usage parser for ChatGPT input, output, cached, and reasoning tokens.
+- Use shared HTTP outcomes unless a ChatGPT code or subscription-specific status supplies a more precise reason.
 
 ### Removed
 - Remove the unused `Openai::Translator` and `Provider#translator`. API-key requests already use `lex-llm`'s `OpenAICompatible` adapter.
