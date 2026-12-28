@@ -268,9 +268,9 @@ module Legion
             end
 
             def parse_arguments(data:)
-              parsed = parse_json(data: data)
-              malformed!('Tool arguments must decode to an object') unless parsed.is_a?(Hash)
-              parsed
+              Legion::Extensions::Llm::Responses::ToolArguments.parse!(data)
+            rescue ArgumentError
+              malformed!('Invalid ChatGPT tool arguments')
             end
 
             def reconcile_parts(index:, state:, parts:, thinking:)

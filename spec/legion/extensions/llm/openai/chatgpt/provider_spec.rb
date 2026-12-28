@@ -135,7 +135,7 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
     expect(first.text).to eq('')
     expect(first.thinking.content).to eq('Plan.')
     expect(first.thinking.signature).to eq('fixture-opaque')
-    expect(first.tool_calls.first).to have_attributes(id: 'call_exact', arguments: { key: 'value' })
+    expect(first.tool_calls.first).to have_attributes(id: 'call_exact', arguments: { 'key' => 'value' })
     expect(chunks.select(&:thinking_delta?).map(&:delta).join).to eq(first.thinking.content)
     expect(chunks.select(&:thinking_delta?).map(&:signature)).to include('fixture-opaque')
     replay = messages + [
@@ -149,6 +149,18 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
     expect(outbound).to include(type: 'function_call', id: 'fc_fixture', call_id: 'call_exact', name: 'lookup',
                                 arguments: '{"key":"value"}')
     expect(outbound).to include(type: 'function_call_output', call_id: 'call_exact', output: 'found')
+  end
+
+  it 'rejects malformed and non-object tool arguments without exposing their contents' do
+    ['{"private":', '["private"]'].each do |arguments|
+      item = { type: 'function_call', id: 'fc_fixture', call_id: 'call_exact', name: 'lookup', arguments: arguments }
+      fixture.reply(body: completed_stream(output: [item]))
+      expect { provider.complete(messages, model: model) }.to raise_error(error_class) do |error|
+        expect(error.kind).to eq(:malformed_output)
+        expect(error.message).not_to include('private')
+        expect(error.cause).to be_nil
+      end
+    end
   end
 
   it 'does not convert EOF after delivered output into successful completion or replay it' do
