@@ -120,7 +120,7 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
     expect(request[:path]).to eq('/backend-api/codex/responses')
     expect(request[:headers]).to include(
       'authorization' => 'Bearer fixture-access', 'chatgpt-account-id' => 'fixture-account',
-      'x-openai-internal-codex-residency' => 'eu', 'originator' => 'legion', 'version' => '0.159.0'
+      'x-openai-internal-codex-residency' => 'eu', 'originator' => 'legion', 'version' => '0.180.0'
     )
     expect(payload).to include(model: model, stream: true, store: false)
     expect(auth).to have_received(:credentials).with(**binding).twice
@@ -237,7 +237,7 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
             { id: 'fixture-unknown-limits' }]
     fixture.reply(body: Legion::JSON.dump(models: rows), content_type: 'application/json')
     expect(provider.catalog).to eq([rows.first.merge(id: 'fixture-wm'), rows.last])
-    expect(fixture.requests.pop[:path]).to eq('/backend-api/codex/models?client_version=0.159.0')
+    expect(fixture.requests.pop[:path]).to eq('/backend-api/codex/models?client_version=0.180.0')
   end
 
   it 'does not publish account catalog entries explicitly hidden upstream' do

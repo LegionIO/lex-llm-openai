@@ -192,8 +192,7 @@ module Legion
             log.debug { "Retrieving OpenAI model: #{model}" }
             connection.get("#{models_url}/#{model}").body
           rescue StandardError => e
-            handle_exception(e, level: :error, handled: true,
-                                operation: 'retrieve_model')
+            handle_exception(e, level: :error, handled: false, operation: 'retrieve_model')
             raise
           end
 

@@ -21,6 +21,8 @@ module Legion
           # Defined in its own file so the actor's runtime guard (the Every base
           # is absent in a standalone load) does not prevent specs from loading it.
           class Callable
+            include Legion::Logging::Helper
+
             # Keys the base Provider exposes as named kwargs for the
             # completion operations. Anything else the fleet passes (sampling
             # scalars, `temperature` — a Canonical::Params member, 05 O4) is
@@ -28,7 +30,7 @@ module Legion
             COMPLETION_NAMED_KEYS = %i[tools schema thinking tool_prefs headers].freeze
             EMBED_NAMED_KEYS = %i[dimensions headers].freeze
 
-            def initialize(instance_cfg:, logger:, provider: nil)
+            def initialize(instance_cfg:, provider: nil, **)
               normalized = Legion::Extensions::Llm::Openai::InstanceDiscovery.normalize_instance_config(instance_cfg)
               @instance_cfg = normalized.transform_values do |value|
                 value.is_a?(String) ? value.dup.freeze : value
@@ -38,7 +40,6 @@ module Legion
                                 else
                                   Legion::Extensions::Llm::Openai::Provider
                                 end
-              @logger = logger
               @injected_provider = provider
               @disconnected = false
             end
@@ -47,10 +48,10 @@ module Legion
               @disconnected
             end
 
-            def disconnect
+            def disconnect(**)
               @disconnected = true
               @provider&.disconnect
-              @logger.debug { '[openai][callable] disconnected' }
+              log.debug { '[openai][callable] disconnected' }
             end
 
             def provider
@@ -97,7 +98,7 @@ module Legion
               provider.moderate(input: input, model: model, **rest)
             end
 
-            def normalize_dispatch_error(error:)
+            def normalize_dispatch_error(error:, **)
               if error.is_a?(Legion::Extensions::Llm::Openai::Chatgpt::Error)
                 return normalize_chatgpt_error(error: error)
               end

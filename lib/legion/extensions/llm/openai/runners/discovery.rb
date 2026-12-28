@@ -87,7 +87,7 @@ module Legion
             end
 
             def build_callable(instance_cfg:)
-              Legion::Extensions::Llm::Openai::Helpers::Callable.new(instance_cfg: instance_cfg, logger: log)
+              Legion::Extensions::Llm::Openai::Helpers::Callable.new(instance_cfg: instance_cfg)
             end
 
             # ── Secondary physical id (dedup/diagnostics only) ────────────────

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.8] - 2026-12-18
+
+### Dependencies
+- Require `legion-logging` 1.5.0 or later for native exception reporting in standalone and hosted use.
+
+### Changed
+- Report ChatGPT client version `0.180.0` on subscription inference and account catalog requests.
+- `Helpers::Callable` no longer takes a `logger:`; it logs through `Legion::Logging::Helper`. `disconnect` and `normalize_dispatch_error` accept additional keyword arguments.
+
+### Fixed
+- Use framework logging when a callable disconnects. Report model lookup errors as unhandled when re-raising them.
+- Preserve programming errors during response and stream translation.
+
 ## [0.6.7] - 2026-10-29
 
 ### Added

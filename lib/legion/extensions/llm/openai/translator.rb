@@ -71,24 +71,30 @@ module Legion
           # @param wire [Hash] OpenAI API response body (string-keyed)
           # @return [Canonical::Response]
           def parse_response(wire)
-            return Canonical::Response.from_hash(wire) if canonical_form?(wire)
+            return Legion::Extensions::Llm::Canonical::Response.from_hash(wire) if canonical_form?(wire)
 
             build_canonical_response(wire.to_h)
+          rescue NameError, ArgumentError, TypeError, IndexError, FrozenError
+            raise
           rescue StandardError => e
             handle_exception(e, level: :error, handled: true, operation: 'openai.translator.parse_response')
-            Canonical::Response.build(text: '', stop_reason: :error, metadata: { error: e.message })
+            Legion::Extensions::Llm::Canonical::Response.build(
+              text: '', stop_reason: :error, metadata: { error: e.message }
+            )
           end
 
           # @param raw [Hash] single SSE data payload or canonical chunk
           # @return [Canonical::Chunk, nil]
           def parse_chunk(raw)
             return nil if raw.nil? || raw.to_h.empty?
-            return Canonical::Chunk.from_hash(raw) if canonical_chunk_form?(raw)
+            return Legion::Extensions::Llm::Canonical::Chunk.from_hash(raw) if canonical_chunk_form?(raw)
 
             parse_raw_chunk(raw.to_h)
+          rescue NameError, ArgumentError, TypeError, IndexError, FrozenError
+            raise
           rescue StandardError => e
             handle_exception(e, level: :error, handled: true, operation: 'openai.translator.parse_chunk')
-            Canonical::Chunk.error_chunk(error: e.message, request_id: raw.to_h['id'])
+            Legion::Extensions::Llm::Canonical::Chunk.error_chunk(error: e.message, request_id: raw.to_h['id'])
           end
 
           private
@@ -118,6 +124,8 @@ module Legion
 
             type_val = fmt.to_s
             type_val == 'json_object' ? { type: 'json_object' } : { type: type_val }
+          rescue NameError, ArgumentError, TypeError, IndexError, FrozenError
+            raise
           rescue StandardError => e
             handle_exception(e, level: :warn, handled: true, operation: 'openai.translator.render_response_format')
             { type: 'text' }
@@ -344,11 +352,8 @@ module Legion
             }.compact
           end
 
-          def parse_error_chunk(data)
-            Canonical::Chunk.error_chunk(
-              error: data['error'].to_s,
-              request_id: data['id']
-            )
+          def parse_error_chunk(data:)
+            Legion::Extensions::Llm::Canonical::Chunk.error_chunk(error: data['error'].to_s, request_id: data['id'])
           end
 
           def build_done_chunk(data, finish_reason, usage_raw)
@@ -411,7 +416,7 @@ module Legion
           end
 
           def parse_raw_chunk(data)
-            return parse_error_chunk(data) if data['error']
+            return parse_error_chunk(data: data) if data['error']
 
             choice = Array(data['choices']).first || {}
             delta = choice['delta'] || {}

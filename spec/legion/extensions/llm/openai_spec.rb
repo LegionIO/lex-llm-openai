@@ -237,9 +237,7 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       capture[:payload] = payload
       fake_response(completion_body)
     end
-    callable = described_class::Helpers::Callable.new(
-      instance_cfg: {}, logger: instance_double(Logger).as_null_object, provider: provider
-    )
+    callable = described_class::Helpers::Callable.new(instance_cfg: {}, provider: provider)
     [callable, capture]
   end
 

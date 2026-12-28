@@ -13,7 +13,7 @@ module Legion
           # ChatGPT OAuth never enters the public API-key provider or its dialect.
           class Provider < Legion::Extensions::Llm::Provider
             DEFAULT_ENDPOINT = 'https://chatgpt.com/backend-api/'
-            CLIENT_VERSION = '0.159.0'
+            CLIENT_VERSION = '0.180.0'
             ORIGINATOR = 'legion'
             MINIMUM_SHARED_VERSION = Gem::Version.new('0.8.5')
             MAX_ERROR_BYTES = 65_536

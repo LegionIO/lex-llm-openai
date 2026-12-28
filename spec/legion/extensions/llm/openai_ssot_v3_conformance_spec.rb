@@ -209,7 +209,6 @@ class OpenaiSsotHarness
   def build_callable(instance_config:)
     Legion::Extensions::Llm::Openai::Helpers::Callable.new(
       instance_cfg: instance_config,
-      logger: Logger.new(File::NULL),
       provider: RecordingOpenaiProvider.new
     )
   end
@@ -774,10 +773,7 @@ RSpec.describe Legion::Extensions::Llm::Openai do
 
   describe Legion::Extensions::Llm::Openai::Helpers::Callable do
     let(:callable) do
-      described_class.new(
-        instance_cfg: ssot_harness.instance_configs[0],
-        logger: Logger.new(File::NULL)
-      )
+      described_class.new(instance_cfg: ssot_harness.instance_configs[0])
     end
 
     it 'responds to disconnect' do
@@ -822,7 +818,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       let(:capturing_callable) do
         described_class.new(
           instance_cfg: ssot_harness.instance_configs[0],
-          logger: Logger.new(File::NULL),
           provider: capturing
         )
       end
@@ -856,7 +851,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
         capturing = ParamsCapturingOpenaiProvider.new
         callable = described_class.new(
           instance_cfg: ssot_harness.instance_configs[0],
-          logger: Logger.new(File::NULL),
           provider: capturing
         )
         callable.chat([], model: 'gpt-4o', temperature: 0.4, max_tokens: 100, params: { top_p: 0.9 })

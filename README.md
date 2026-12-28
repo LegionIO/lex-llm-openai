@@ -1,6 +1,6 @@
 # lex-llm-openai
 
-OpenAI provider extension for LegionIO. Version **0.6.7**.
+OpenAI provider extension for LegionIO. Version **0.6.8**.
 
 **Namespace:** `Legion::Extensions::Llm::Openai`  
 **Load:** `require 'legion/extensions/llm/openai'`
@@ -130,7 +130,7 @@ Encrypted reasoning is retained in `Response.metadata[:reasoning_items]` and `Th
 
 Explicit unsupported controls fail before credentials or inference HTTP are used. These include sampling controls, output token caps, stop sequences, penalties, seeds, output schemas/response formats, authoritative thinking budgets, extra request metadata, prompt-cache breakpoints, unsupported tool controls/content, and caller header overrides. They are not silently discarded to make a request appear successful.
 
-The account catalog comes from `codex/models?client_version=0.159.0`. Hidden entries are excluded; exact returned IDs are preserved. There are no synthetic model aliases or invented limit floors.
+The account catalog comes from `codex/models?client_version=0.180.0`. Hidden entries are excluded; exact returned IDs are preserved. There are no synthetic model aliases or invented limit floors.
 
 - Only `chat` and `stream_chat` are published for subscription instances.
 - Context, vision, tools, and reasoning evidence comes from explicit account-catalog fields; absent evidence stays unknown.
@@ -160,7 +160,7 @@ The provider does not bypass these shared boundaries. [Issue #16](https://github
 
 ## Development
 
-Runtime dependencies include `lex-llm >= 0.8.5`, `legion-settings >= 1.4.2`, `legion-transport >= 1.4.14`, `legion-json >= 1.2.1`, and `legion-logging >= 1.3.2`. There is no runtime dependency on `legion-llm`.
+Runtime dependencies include `lex-llm >= 0.8.5`, `legion-settings >= 1.4.2`, `legion-transport >= 1.4.14`, `legion-json >= 1.2.1`, and `legion-logging >= 1.5.0`. There is no runtime dependency on `legion-llm`.
 
 The test bundle resolves the adjacent `lex-llm` checkout when available. Native regressions use synthetic credentials, real temporary stores, local HTTP peers, and real shared provider/fleet boundaries; no real account is needed.
 
