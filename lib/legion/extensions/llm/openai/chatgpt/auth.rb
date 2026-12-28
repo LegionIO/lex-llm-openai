@@ -191,7 +191,7 @@ module Legion
               def poll_device(http:, initialized:, interval:, deadline:, cancelled:)
                 request = { path: '/api/accounts/deviceauth/token', form: false,
                             body: initialized.slice(:device_auth_id, :user_code) }
-                loop do
+                while monotonic_time < deadline
                   wait_interval(interval: interval, deadline: deadline, cancelled: cancelled)
                   polled = oauth_request(http: http, request: request, deadline: deadline,
                                          cancelled: cancelled, mode: :polling)
@@ -201,6 +201,7 @@ module Legion
                   end
                   return polled
                 end
+                check_deadline(deadline: deadline, cancelled: cancelled)
               end
 
               def initialize_device(http:, client_id:, deadline:, cancelled:)
@@ -233,12 +234,9 @@ module Legion
               end
 
               def wait_interval(interval:, deadline:, cancelled:)
-                wake = monotonic_time + interval
-                loop do
+                wake = [monotonic_time + interval, deadline].min
+                while (remaining = wake - monotonic_time).positive?
                   check_deadline(deadline: deadline, cancelled: cancelled)
-                  remaining = [wake, deadline].min - monotonic_time
-                  break if remaining <= 0
-
                   sleep([remaining, 0.1].min)
                 end
                 check_deadline(deadline: deadline, cancelled: cancelled)

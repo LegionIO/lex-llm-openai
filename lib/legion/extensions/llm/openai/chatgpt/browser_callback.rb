@@ -31,7 +31,7 @@ module Legion
             end
 
             def receive_code(state:, deadline:, cancelled:)
-              loop do
+              while monotonic_time < deadline
                 check_wait(deadline: deadline, cancelled: cancelled)
                 next unless @server.wait_readable(0.1)
 
@@ -48,6 +48,7 @@ module Legion
                   socket.close
                 end
               end
+              check_wait(deadline: deadline, cancelled: cancelled)
             rescue IOError, SystemCallError
               raise Legion::Extensions::Llm::Openai::Chatgpt::Error.new(
                 message: 'ChatGPT callback connection failed; start login again', kind: :connection_failure

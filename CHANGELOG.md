@@ -3,7 +3,7 @@
 ## [0.7.0] - 2026-12-28
 
 ### Added
-- Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests.
+- Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests. Callback and device polling loops use the login deadline.
 
 ### Dependencies
 - Require `lex-llm >= 0.8.14` for shared usage parsing, HTTP errors, fleet parameters, and image endpoints.
