@@ -7,17 +7,12 @@ on:
 jobs:
   ci:
     uses: LegionIO/.github/.github/workflows/ci.yml@main
-    with:
-      companion-gems: &llm-gems >-
-        ${{ github.event.pull_request.number == 17 && '{"lex-llm":{"repository":"LegionIO/lex-llm","ref":"bc4aeec29686fd4aaf20d8c3474017cb336af341"}}' || '{}' }}
 
   excluded-files:
     uses: LegionIO/.github/.github/workflows/excluded-files.yml@main
 
   security:
     uses: LegionIO/.github/.github/workflows/security-scan.yml@main
-    with:
-      companion-gems: *llm-gems
 
   version-changelog:
     uses: LegionIO/.github/.github/workflows/version-changelog.yml@main

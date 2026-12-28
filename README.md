@@ -151,10 +151,9 @@ Native logins add candidates under their exact operator names. Explicit `enabled
 
 This implementation has local HTTP-fixture proof, not authenticated upstream compatibility certification. Release remains gated by:
 
-1. Release of `lex-llm` 0.8.14 with the shared provider helpers from [lex-llm#62](https://github.com/LegionIO/lex-llm/pull/62).
-2. CLI connection/status/disconnect integration: [LegionIO#249](https://github.com/LegionIO/LegionIO/issues/249).
-3. Verify encrypted reasoning and streamed tool fragments through the shared `legion-llm` tool loop and client adapters.
-4. Authorized live browser/device login, restart/refresh/logout, account catalog, ordinary/streaming inference, and multi-turn tool verification.
+1. CLI connection/status/disconnect integration: [LegionIO#249](https://github.com/LegionIO/LegionIO/issues/249).
+2. Verify encrypted reasoning and streamed tool fragments through the shared `legion-llm` tool loop and client adapters.
+3. Authorized live browser/device login, restart/refresh/logout, account catalog, ordinary/streaming inference, and multi-turn tool verification.
 
 The provider does not bypass these shared boundaries. [Issue #16](https://github.com/LegionIO/lex-llm-openai/issues/16) remains the end-to-end acceptance tracker.
 
@@ -162,7 +161,7 @@ The provider does not bypass these shared boundaries. [Issue #16](https://github
 
 Runtime dependencies include `lex-llm >= 0.8.14`, `legion-settings >= 1.4.2`, `legion-transport >= 1.4.14`, `legion-json >= 1.2.1`, and `legion-logging >= 1.5.0`. There is no runtime dependency on `legion-llm`.
 
-The test bundle uses the pinned CI companion or an adjacent `lex-llm` checkout when available. Native regressions use synthetic credentials, real temporary stores, local HTTP peers, and real shared provider/fleet boundaries; no real account is needed.
+Native regressions use synthetic credentials, real temporary stores, local HTTP peers, and real shared provider/fleet boundaries; no real account is needed.
 
 ```sh
 bundle install

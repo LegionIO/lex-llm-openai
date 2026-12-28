@@ -6,7 +6,7 @@
 - Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests. Callback and device polling loops use the login deadline.
 
 ### Dependencies
-- Require `lex-llm >= 0.8.14` for shared usage parsing, HTTP errors, fleet parameters, and image endpoints.
+- Require `lex-llm >= 0.8.14` for shared usage parsing, HTTP errors, fleet parameters, and image endpoints. Local tests and CI use the published gem from RubyGems.
 
 ### Fixed
 - Preserve `lex-llm` error kinds for API-key dispatch, including authentication, billing, and rate limits. Outcome reasons now use exception class names instead of upstream response text.
