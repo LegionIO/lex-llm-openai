@@ -302,11 +302,14 @@ module Legion
               )
             end
 
-            def emit_error(error:, &callback)
-              callback&.call(Legion::Extensions::Llm::Canonical::Chunk.error_chunk(
+            def emit_error(error:)
+              return unless block_given?
+
+              chunk = Legion::Extensions::Llm::Canonical::Chunk.error_chunk(
                 error: { kind: error.kind, message: error.message }, request_id: nil,
                 metadata: { retry_after: error.retry_after }.compact
-              ))
+              )
+              yield(chunk)
             end
 
             def malformed!(message)
