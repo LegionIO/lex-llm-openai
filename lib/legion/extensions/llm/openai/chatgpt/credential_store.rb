@@ -13,6 +13,8 @@ module Legion
         module Chatgpt
           # Persists private credentials with owned paths, stable locks and atomic replacement.
           class CredentialStore
+            include Legion::Logging::Helper
+
             MAX_RECORD_BYTES = 262_144
             BUNDLE_FIELDS = %i[access_token refresh_token expires_at account_id workspace_id residency].freeze
             RECORD_FIELDS = (BUNDLE_FIELDS + %i[schema_version instance auth_mode status generation
@@ -177,14 +179,16 @@ module Legion
             def directory_info(path:, create:)
               File.lstat(path)
             rescue Errno::ENOENT
-              Legion::Logging.debug('ChatGPT credential directory does not exist')
+              handle_exception(Errno::ENOENT.new('ChatGPT credential directory missing'),
+                               level: :warn, operation: 'chatgpt.directory_info')
               return nil unless create
 
               begin
                 Dir.mkdir(path, 0o700)
               rescue Errno::EEXIST
                 # Another process created the directory; validate its actual state.
-                Legion::Logging.debug('ChatGPT credential directory creation raced; validating directory')
+                handle_exception(Errno::EEXIST.new('ChatGPT credential directory created concurrently'),
+                                 level: :warn, operation: 'chatgpt.create_directory')
               end
               File.lstat(path)
             end
@@ -230,7 +234,8 @@ module Legion
             def missing_lock(key:)
               path = File.join(@root, "#{key}.json")
               storage_error! if File.exist?(path) || File.symlink?(path)
-              Legion::Logging.debug('ChatGPT instance has no credential lock')
+              handle_exception(Errno::ENOENT.new('ChatGPT credential lock missing'),
+                               level: :warn, operation: 'chatgpt.missing_lock')
               nil
             end
 
@@ -276,7 +281,7 @@ module Legion
               File.open(path, File::RDONLY | File::NOFOLLOW) do |file|
                 opened = true
                 validate_file(file: file, path: path)
-                storage_error! if file.stat.size > MAX_RECORD_BYTES
+                storage_error! if file.size > MAX_RECORD_BYTES
                 record = Legion::JSON.load(file.read(MAX_RECORD_BYTES + 1))
                 validate_record(record: record, instance: instance)
                 record
@@ -284,7 +289,8 @@ module Legion
             rescue Errno::ENOENT
               raise if opened
 
-              Legion::Logging.debug('ChatGPT instance has no credential record')
+              handle_exception(Errno::ENOENT.new('ChatGPT credential record missing'),
+                               level: :warn, operation: 'chatgpt.read_record')
               nil
             rescue Legion::JSON::ParseError, ArgumentError
               storage_error!
