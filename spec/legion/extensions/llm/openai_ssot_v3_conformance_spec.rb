@@ -3,6 +3,7 @@
 require 'spec_helper'
 require 'faraday'
 require 'digest'
+require_relative '../../../support/chatgpt_http_fixture'
 
 require 'legion/extensions/llm/inventory/publisher'
 require 'legion/extensions/llm/inventory/registry'
@@ -17,27 +18,14 @@ require 'legion/extensions/llm/fleet/worker_execution'
 require 'legion/extensions/llm/fleet/protocol'
 require 'legion/extensions/llm/openai/runners/discovery'
 
-# Spec double standing in for Openai::Provider at the dispatch boundary. The
-# production Helpers::Callable is used verbatim; only the per-instance Provider
-# (the HTTP boundary) is replaced so specs never touch the network.
-class RecordingOpenaiProvider
+# Count dispatches without network I/O. Keep the real provider's Canonical
+# checks and error normalization for the shared conformance examples.
+class RecordingOpenaiProvider < Legion::Extensions::Llm::Openai::Provider
   attr_reader :call_count
 
-  def initialize
+  def initialize(config)
+    super
     @call_count = 0
-  end
-
-  # Faithful to the production base Provider contract (lex-llm 0.8.0): the
-  # dispatch boundary accepts Canonical::Message only and rejects anything
-  # else loudly. chat/stream_chat take positional canonical messages (08 F1/F3).
-  def enforce_canonical_messages!(messages)
-    Array(messages).each do |message|
-      next if message.is_a?(Legion::Extensions::Llm::Canonical::Message)
-
-      raise ArgumentError,
-            "provider input must be Canonical::Message objects, got #{message.class} — " \
-            'non-canonical message shapes must not cross the dispatch boundary'
-    end
   end
 
   def chat(_messages, model:, **)
@@ -140,27 +128,11 @@ class OpenaiInstanceUnavailableSentinel < StandardError
   end
 end
 
-# Spec-local helpers for the SSOT v3 conformance harness. Identity and
-# offering-draft construction delegate to the production runner's real
-# helpers (no harness re-implementation that can drift).
-module OpenaiSsotEvidenceHelpers
-  private
-
-  def model_not_ready_signal?(error:)
-    return false unless error.respond_to?(:response) && error.response.is_a?(Hash)
-
-    body = error.response[:body].to_s.downcase
-    body.include?('model not ready') || body.include?('model is still loading')
-  end
-end
-
 # Harness class for OpenAI SSOT v3 conformance testing. Implements the full
 # interface required by the shared conformance examples without touching
 # any external service: the production Helpers::Callable is used, with the
 # per-instance Provider (HTTP boundary) replaced by a recording double.
 class OpenaiSsotHarness
-  include OpenaiSsotEvidenceHelpers
-
   # The operator's CONFIG NAMES — the instance identity the router keys
   # settings lookups (instances.<name>) by. Index-aligned with INSTANCE_CONFIGS.
   INSTANCE_NAMES = %w[openai-primary openai-proxy].freeze
@@ -209,8 +181,7 @@ class OpenaiSsotHarness
   def build_callable(instance_config:)
     Legion::Extensions::Llm::Openai::Helpers::Callable.new(
       instance_cfg: instance_config,
-      logger: Logger.new(File::NULL),
-      provider: RecordingOpenaiProvider.new
+      provider: RecordingOpenaiProvider.new(instance_config)
     )
   end
 
@@ -238,9 +209,12 @@ class OpenaiSsotHarness
   end
 
   def normalize_dispatch_error(error:)
-    callable = build_callable(instance_config: instance_configs.first)
-    outcome = callable.normalize_dispatch_error(error: error)
-    apply_openai_escalation(outcome: outcome, error: error)
+    if error.is_a?(OpenaiInstanceUnavailableSentinel)
+      return Legion::Extensions::Llm::Routing::ProviderOutcome.new(kind: :instance_unavailable,
+                                                                   reason: error.class.name)
+    end
+
+    build_callable(instance_config: instance_configs.first).normalize_dispatch_error(error: error)
   end
 
   def instance_unavailable_error
@@ -252,33 +226,14 @@ class OpenaiSsotHarness
   end
 
   def overloaded_error
-    response = { status: 503, headers: {}, body: '{"error": {"message": "Server overloaded", "type": "server_error"}}' }
-    Faraday::ServerError.new('the server responded with status 503', response)
+    Legion::Extensions::Llm::OverloadedError.new('overloaded')
   end
 
   def model_not_ready_error
-    response = { status: 503, headers: {}, body: '{"error": {"message": "Model not ready", "type": "server_error"}}' }
-    Faraday::ServerError.new('the server responded with status 503 - model not ready', response)
+    Legion::Extensions::Llm::Openai::Chatgpt::Error.new(kind: :model_not_ready, message: 'Model not ready')
   end
 
   private
-
-  def apply_openai_escalation(outcome:, error:)
-    # Test-only sentinel: represents an explicit flat service-down signal.
-    # Connection failures, timeouts, and generic errors remain request-local
-    # per §8 and never map to :instance_unavailable.
-    if error.is_a?(OpenaiInstanceUnavailableSentinel)
-      return Legion::Extensions::Llm::Routing::ProviderOutcome.new(kind: :instance_unavailable, reason: outcome.reason)
-    end
-
-    # 503 with "model not ready" body = model_not_ready (rare for OpenAI cloud,
-    # possible for custom OpenAI-compatible deployments)
-    if outcome.kind == :overloaded && model_not_ready_signal?(error: error)
-      return Legion::Extensions::Llm::Routing::ProviderOutcome.new(kind: :model_not_ready, reason: outcome.reason)
-    end
-
-    outcome
-  end
 
   # Production discovery runner module used as the source of the real
   # identity and offering-draft helpers (stateless module — no timer, no
@@ -621,7 +576,7 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       expect(registry.snapshot.instance(instance_key: b[:key]).availability.state).to eq(:available)
     end
 
-    it 'normalizes 503 as overloaded, never as instance_unavailable' do
+    it 'keeps overload distinct from instance_unavailable' do
       outcome = ssot_harness.normalize_dispatch_error(error: ssot_harness.overloaded_error)
       expect(outcome.kind).to eq(:overloaded)
       expect(outcome.kind).not_to eq(:instance_unavailable)
@@ -646,98 +601,58 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       expect(outcome.kind).not_to eq(:instance_unavailable),
                                   '§8: timeout must never mutate global availability'
     end
-
-    it 'preserves generic 5xx through full harness normalization (must not become instance_unavailable)' do
-      [500, 502, 504].each do |status|
-        response = { status: status, headers: {}, body: '' }
-        error = Faraday::ServerError.new(status.to_s, response)
-        outcome = ssot_harness.normalize_dispatch_error(error: error)
-        expect(outcome.kind).not_to eq(:instance_unavailable),
-                                    "§8: HTTP #{status} must not mutate global availability"
-      end
-    end
   end
 
-  # --- Error isolation (no global poisoning) ---------------------------------
-
-  describe 'error isolation (no global poisoning)' do
-    it 'classifies connection failure as connection_failure on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      error = Faraday::ConnectionFailed.new('Connection refused')
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:connection_failure)
+  describe 'API-key dispatch errors' do
+    let(:peer) { ChatgptHttpFixture.new }
+    let(:callable) do
+      config = ssot_harness.instance_configs.first.merge(openai_api_base: peer.url, max_retries: 0, request_timeout: 3)
+      Legion::Extensions::Llm::Openai::Helpers::Callable.new(instance_cfg: config)
     end
 
-    it 'classifies timeout as timeout on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      error = Faraday::TimeoutError.new('Net::ReadTimeout')
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:timeout)
+    after do
+      callable.disconnect
+      peer.close
     end
 
-    it 'classifies generic errors as provider_error on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      error = RuntimeError.new('unexpected failure')
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:provider_error)
-    end
+    { 400 => :invalid_request, 401 => :authentication, 402 => :billing, 403 => :authorization,
+      404 => :provider_error, 429 => :rate_limited, 500 => :provider_error, 502 => :provider_error,
+      503 => :provider_error, 504 => :provider_error, 529 => :overloaded }.each do |status, kind|
+      it "preserves the shared HTTP #{status} outcome without passing on response text" do
+        peer.reply(status: status, content_type: 'application/json', body: '{"error":{"message":"fixture-detail"}}')
+        messages = [Legion::Extensions::Llm::Canonical::Message.build(role: :user, content: 'test')]
 
-    it 'classifies 503 ServerError as overloaded on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      response = { status: 503, headers: {}, body: '' }
-      error = Faraday::ServerError.new('503', response)
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:overloaded)
-    end
-
-    it 'classifies 429 ClientError as rate_limited on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      response = { status: 429, headers: {}, body: '' }
-      error = Faraday::ClientError.new('429', response)
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:rate_limited)
-    end
-
-    it 'classifies 401 as authentication on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      response = { status: 401, headers: {}, body: '' }
-      error = Faraday::ClientError.new('401', response)
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:authentication)
-    end
-
-    it 'classifies 404 as model_missing on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      response = { status: 404, headers: {}, body: '' }
-      error = Faraday::ClientError.new('404', response)
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:model_missing)
-    end
-
-    it 'classifies OverloadedError as overloaded on the callable' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      error = Legion::Extensions::Llm::OverloadedError.new('overloaded')
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:overloaded)
-    end
-
-    it 'classifies ServiceUnavailableError as provider_error (NOT instance_unavailable)' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      error = Legion::Extensions::Llm::ServiceUnavailableError.new('503 service unavailable')
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.kind).to eq(:provider_error)
-      expect(outcome.kind).not_to eq(:instance_unavailable)
-    end
-
-    it 'never returns instance_unavailable from the callable for any server error' do
-      callable = ssot_harness.build_callable(instance_config: ssot_harness.instance_configs[0])
-      [500, 502, 503, 504, 529].each do |status|
-        response = { status: status, headers: {}, body: '' }
-        error = Faraday::ServerError.new(status.to_s, response)
-        outcome = callable.normalize_dispatch_error(error: error)
-        expect(outcome.kind).not_to eq(:instance_unavailable),
-                                    "status #{status} should not map to instance_unavailable"
+        expect { callable.chat(messages, model: 'gpt-4o') }.to raise_error(Legion::Extensions::Llm::Error) do |error|
+          outcome = callable.normalize_dispatch_error(error: error)
+          expect(outcome.kind).to eq(kind)
+          expect(outcome.reason).to eq(error.class.name)
+        end
       end
+    end
+
+    it 'preserves context rejection from the shared middleware' do
+      peer.reply(status: 400, content_type: 'application/json', body: '{"error":{"message":"maximum context length"}}')
+      messages = [Legion::Extensions::Llm::Canonical::Message.build(role: :user, content: 'test')]
+      expect { callable.chat(messages, model: 'gpt-4o') }
+        .to raise_error(Legion::Extensions::Llm::ContextLengthExceededError) do |error|
+          expect(callable.normalize_dispatch_error(error: error).kind).to eq(:context_rejected)
+        end
+    end
+
+    it 'preserves authentication failure on a streaming request' do
+      peer.reply(status: 401, content_type: 'application/json', body: '{"error":{"message":"fixture-detail"}}')
+      messages = [Legion::Extensions::Llm::Canonical::Message.build(role: :user, content: 'test')]
+      chunks = []
+      expect { callable.stream_chat(messages, model: 'gpt-4o') { |chunk| chunks << chunk } }
+        .to raise_error(Legion::Extensions::Llm::UnauthorizedError) do |error|
+          expect(callable.normalize_dispatch_error(error: error).kind).to eq(:authentication)
+          expect(chunks.last.type).to eq(:error)
+        end
+    end
+
+    it 'preserves policy rejections' do
+      error = Legion::Extensions::Llm::ModelNotAllowedError.new
+      expect(callable.normalize_dispatch_error(error: error).kind).to eq(:policy)
     end
   end
 
@@ -774,10 +689,7 @@ RSpec.describe Legion::Extensions::Llm::Openai do
 
   describe Legion::Extensions::Llm::Openai::Helpers::Callable do
     let(:callable) do
-      described_class.new(
-        instance_cfg: ssot_harness.instance_configs[0],
-        logger: Logger.new(File::NULL)
-      )
+      described_class.new(instance_cfg: ssot_harness.instance_configs[0])
     end
 
     it 'responds to disconnect' do
@@ -805,11 +717,10 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       expect(outcome.reason).to be_a(String)
     end
 
-    it 'truncates reason to 512 bytes' do
-      long_message = 'x' * 1000
-      error = RuntimeError.new(long_message)
-      outcome = callable.normalize_dispatch_error(error: error)
-      expect(outcome.reason.length).to be <= 1024
+    it 'uses only the exception class for an unknown error' do
+      outcome = callable.normalize_dispatch_error(error: RuntimeError.new('private detail'))
+      expect(outcome.kind).to eq(:provider_error)
+      expect(outcome.reason).to eq('RuntimeError')
     end
 
     describe 'fleet raw-string model (B4 pass-through)' do
@@ -822,7 +733,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       let(:capturing_callable) do
         described_class.new(
           instance_cfg: ssot_harness.instance_configs[0],
-          logger: Logger.new(File::NULL),
           provider: capturing
         )
       end
@@ -856,7 +766,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
         capturing = ParamsCapturingOpenaiProvider.new
         callable = described_class.new(
           instance_cfg: ssot_harness.instance_configs[0],
-          logger: Logger.new(File::NULL),
           provider: capturing
         )
         callable.chat([], model: 'gpt-4o', temperature: 0.4, max_tokens: 100, params: { top_p: 0.9 })

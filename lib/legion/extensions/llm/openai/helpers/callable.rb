@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-require 'faraday'
 require 'legion/extensions/llm/routing/provider_outcome'
+require 'legion/extensions/llm/openai/instance_discovery'
+require 'legion/extensions/llm/openai/provider'
+require 'legion/extensions/llm/openai/chatgpt/provider'
 
 module Legion
   module Extensions
@@ -18,16 +20,19 @@ module Legion
           # Defined in its own file so the actor's runtime guard (the Every base
           # is absent in a standalone load) does not prevent specs from loading it.
           class Callable
-            # Keys the base Provider exposes as named kwargs for the
-            # completion operations. Anything else the fleet passes (sampling
-            # scalars, `temperature` — a Canonical::Params member, 05 O4) is
-            # folded into Canonical::Params at the dispatch boundary.
-            COMPLETION_NAMED_KEYS = %i[tools schema thinking tool_prefs headers].freeze
-            EMBED_NAMED_KEYS = %i[dimensions headers].freeze
+            include Legion::Logging::Helper
+            include Legion::Extensions::Llm::Fleet::CallableParams
 
-            def initialize(instance_cfg:, logger:, provider: nil)
-              @instance_cfg = instance_cfg
-              @logger = logger
+            def initialize(instance_cfg:, provider: nil, **)
+              normalized = Legion::Extensions::Llm::Openai::InstanceDiscovery.normalize_instance_config(instance_cfg)
+              @instance_cfg = normalized.transform_values do |value|
+                value.is_a?(String) ? value.dup.freeze : value
+              end.freeze
+              @provider_class = if @instance_cfg[:auth_mode] == :chatgpt
+                                  Legion::Extensions::Llm::Openai::Chatgpt::Provider
+                                else
+                                  Legion::Extensions::Llm::Openai::Provider
+                                end
               @injected_provider = provider
               @disconnected = false
             end
@@ -36,14 +41,14 @@ module Legion
               @disconnected
             end
 
-            def disconnect
+            def disconnect(**)
               @disconnected = true
               @provider&.disconnect
-              @logger.debug { '[openai][callable] disconnected' }
+              log.debug { '[openai][callable] disconnected' }
             end
 
             def provider
-              @provider ||= @injected_provider || Legion::Extensions::Llm::Openai::Provider.new(@instance_cfg)
+              @provider ||= @injected_provider || @provider_class.new(@instance_cfg)
             end
 
             # -- Fleet dispatch operations ----------------------------------------
@@ -57,24 +62,22 @@ module Legion
               # Canonical::Message objects only. Hash/legacy shapes are the
               # bypass class — reject loudly, never coerce.
               provider.enforce_canonical_messages!(messages)
-              named, params = split_fleet_kwargs(rest, COMPLETION_NAMED_KEYS)
-              provider.chat(messages, model: model, params: canonical_params(params), **named)
+              provider.chat(messages, model: model, **completion_kwargs(**rest))
             end
 
             def stream_chat(messages, model:, **rest, &)
               provider.enforce_canonical_messages!(messages)
-              named, params = split_fleet_kwargs(rest, COMPLETION_NAMED_KEYS)
-              provider.stream_chat(messages, model: model, params: canonical_params(params), **named, &)
+              provider.stream_chat(messages, model: model, **completion_kwargs(**rest), &)
             end
 
             def embed(text:, model:, **rest)
-              named, params = split_fleet_kwargs(rest, EMBED_NAMED_KEYS)
+              named, params = split_fleet_kwargs(options: rest, named_keys: %i[dimensions headers])
               provider.embed(text: text, model: model, params: params, **named)
             end
 
             def count_tokens(messages:, model:, **rest)
               provider.enforce_canonical_messages!(messages)
-              _named, params = split_fleet_kwargs(rest, [])
+              _named, params = split_fleet_kwargs(options: rest)
               provider.count_tokens(messages: messages, model: model, params: params)
             end
 
@@ -86,75 +89,20 @@ module Legion
               provider.moderate(input: input, model: model, **rest)
             end
 
-            def normalize_dispatch_error(error:)
-              reason = error.message.to_s[0, 512]
+            def normalize_dispatch_error(error:, **)
+              unless error.is_a?(Legion::Extensions::Llm::Openai::Chatgpt::Error)
+                return provider.normalize_dispatch_error(error: error)
+              end
 
-              kind = case error
-                     when Faraday::ConnectionFailed
-                       :connection_failure
-                     when Faraday::TimeoutError
-                       :timeout
-                     when Faraday::ClientError
-                       classify_client_error(error: error)
-                     when Faraday::ServerError
-                       classify_server_error(error: error)
-                     when Legion::Extensions::Llm::OverloadedError
-                       :overloaded
-                     else
-                       # ServiceUnavailableError and all other error types map to
-                       # :provider_error. OpenAI does not produce a distinct flat
-                       # instance-down signal separate from overload; only an
-                       # authoritative explicit instance_unavailable condition
-                       # (which OpenAI does not emit via normal dispatch) would
-                       # map to :instance_unavailable.
-                       :provider_error
-                     end
-
+              if error.kind == :rate_limited && @instance_cfg[:auth_mode] == :chatgpt
+                quota_domain = Legion::Extensions::Llm::Routing::QuotaDomainKey.new(
+                  provider_family: :openai, opaque_id: @provider_class.quota_domain(instance_cfg: @instance_cfg)
+                )
+              end
               Legion::Extensions::Llm::Routing::ProviderOutcome.new(
-                kind: kind,
-                reason: reason.empty? ? 'unknown dispatch error' : reason
+                kind: error.kind, reason: error.message, retry_after: error.retry_after,
+                quota_domain: quota_domain, metadata: error.metadata
               )
-            end
-
-            private
-
-            # The 0.8.0 completion funnel receives canonical values only
-            # (08 F3): the folded wire params become a Canonical::Params at
-            # the dispatch boundary — temperature is a params member (05 O4),
-            # never a kwarg.
-            def canonical_params(params)
-              Legion::Extensions::Llm::Canonical::Params.from_hash(params)
-            end
-
-            # Split the fleet's **rest into the base Provider's named kwargs
-            # and a payload params hash (any passed :params merged with
-            # unknown keys).
-            def split_fleet_kwargs(rest, named_keys)
-              named = rest.slice(*named_keys)
-              extra = rest.reject { |key, _| named.key?(key) }
-              params = (extra.delete(:params) || {}).to_h.merge(extra)
-              [named, params]
-            end
-
-            def classify_client_error(error:)
-              status = error.respond_to?(:response_status) ? error.response_status : nil
-              case status
-              when 401 then :authentication
-              when 403 then :authorization
-              when 404 then :model_missing
-              when 429 then :rate_limited
-              else :invalid_request
-              end
-            end
-
-            def classify_server_error(error:)
-              # NEVER classify raw 503/529/5xx as instance_unavailable by status alone.
-              # OpenAI 503 means overload/maintenance, not a permanent instance death.
-              status = error.respond_to?(:response_status) ? error.response_status : nil
-              case status
-              when 503, 529 then :overloaded
-              else :provider_error
-              end
             end
           end
         end

@@ -9,7 +9,6 @@ module Legion
         # OpenAI provider implementation for the Legion::Extensions::Llm base provider contract.
         class Provider < Legion::Extensions::Llm::Provider
           include Legion::Extensions::Llm::Provider::OpenAICompatible
-          include Legion::Logging::Helper
 
           # ── Static capability map for known OpenAI model families ──────
           # Maps model-id prefixes to a set of capabilities, modality
@@ -168,33 +167,12 @@ module Legion
             config.openai_api_base || DEFAULT_ENDPOINT
           end
 
-          # Canonical translator instance - the provider boundary contract.
-          # Created lazily; delegate translation to the Translator class.
-          def translator
-            @translator ||= Translator.new(api_base: api_base, headers: headers)
-          end
-
           def headers
             identity_headers.merge({
               'Authorization' => "Bearer #{config.openai_api_key}",
               'OpenAI-Organization' => config.openai_organization_id,
               'OpenAI-Project' => config.openai_project_id
             }.compact)
-          end
-
-          def chat_url = completion_url
-          def image_generation_url = '/v1/images/generations'
-          def image_edit_url = '/v1/images/edits'
-          def image_variation_url = '/v1/images/variations'
-          def images_url(with: nil, mask: nil) = super
-
-          def retrieve_model(model)
-            log.debug { "Retrieving OpenAI model: #{model}" }
-            connection.get("#{models_url}/#{model}").body
-          rescue StandardError => e
-            handle_exception(e, level: :error, handled: true,
-                                operation: 'retrieve_model')
-            raise
           end
 
           # The read path is the base discover_offerings (07 C5): activated

@@ -37,16 +37,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
     )
   end
 
-  it 'does not register the provider in the deprecated Provider.providers hash' do
-    # The old Provider.register call has been removed; loading the gem should
-    # not add an entry to the deprecated providers hash.
-    unless Legion::Extensions::Llm::Provider.respond_to?(:providers)
-      next skip('Provider.providers removed from lex-llm')
-    end
-
-    expect(Legion::Extensions::Llm::Provider.providers).not_to have_key(:openai)
-  end
-
   it 'uses the shared OpenAI-compatible Legion::Extensions::Llm adapter' do
     expect(described_class::Provider.ancestors).to include(Legion::Extensions::Llm::Provider::OpenAICompatible)
   end
@@ -54,7 +44,12 @@ RSpec.describe Legion::Extensions::Llm::Openai do
   it 'exposes OpenAI endpoint helpers' do
     expect(provider.api_base).to eq('https://api.openai.com')
     expect(provider.headers).to include('Authorization' => 'Bearer test-key')
-    expect(endpoint_helpers).to eq(expected_endpoint_helpers)
+    expect(provider.endpoint_manifest).to include(
+      completion: '/v1/chat/completions', stream: '/v1/chat/completions', models: '/v1/models',
+      embeddings: '/v1/embeddings', moderation: '/v1/moderations', images: '/v1/images/generations',
+      transcription: '/v1/audio/transcriptions'
+    )
+    expect(provider.images_url(with: 'image.png', mask: nil)).to eq('/v1/images/edits')
   end
 
   it 'maps chat completion payloads through the shared Legion::Extensions::Llm provider adapter' do
@@ -167,38 +162,6 @@ RSpec.describe Legion::Extensions::Llm::Openai do
     end
   end
 
-  def endpoint_helpers
-    [
-      provider.chat_url,
-      provider.stream_url,
-      *model_endpoint_helpers,
-      *image_endpoint_helpers,
-      provider.transcription_url
-    ]
-  end
-
-  def model_endpoint_helpers
-    [provider.models_url, provider.embedding_url(model: 'text-embedding-3-small'), provider.moderation_url]
-  end
-
-  def image_endpoint_helpers
-    [provider.images_url, provider.images_url(with: 'image.png'), provider.image_variation_url]
-  end
-
-  def expected_endpoint_helpers
-    [
-      '/v1/chat/completions',
-      '/v1/chat/completions',
-      '/v1/models',
-      '/v1/embeddings',
-      '/v1/moderations',
-      '/v1/images/generations',
-      '/v1/images/edits',
-      '/v1/images/variations',
-      '/v1/audio/transcriptions'
-    ]
-  end
-
   def chat_payload
     provider.send(
       :render_payload,
@@ -247,9 +210,7 @@ RSpec.describe Legion::Extensions::Llm::Openai do
       capture[:payload] = payload
       fake_response(completion_body)
     end
-    callable = described_class::Helpers::Callable.new(
-      instance_cfg: {}, logger: instance_double(Logger).as_null_object, provider: provider
-    )
+    callable = described_class::Helpers::Callable.new(instance_cfg: {}, provider: provider)
     [callable, capture]
   end
 

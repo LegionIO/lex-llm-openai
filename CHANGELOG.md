@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.7.0] - 2026-12-28
+
+### Added
+- Use a ChatGPT subscription alongside OpenAI API keys through separately named instances. Subscription instances support browser and device login, account-specific model discovery, and streaming Responses API requests. Callback and device polling loops use the login deadline.
+
+### Dependencies
+- Require `lex-llm >= 0.8.14` for shared usage parsing, HTTP errors, fleet parameters, and image endpoints. Local tests and CI use the published gem from RubyGems.
+
+### Fixed
+- Preserve `lex-llm` error kinds for API-key dispatch, including authentication, billing, and rate limits. Outcome reasons now use exception class names instead of upstream response text.
+- Parse completed ChatGPT tool arguments with the shared parser so both OpenAI paths return string keys.
+- Use the shared usage parser for ChatGPT input, output, cached, and reasoning tokens.
+- Use shared HTTP outcomes unless a ChatGPT code or subscription-specific status supplies a more precise reason.
+- Use `Fleet::CallableParams` to preserve rehydrated Canonical parameters and separate provider keywords.
+- Use one account and workspace quota domain calculation for inventory and rate-limit outcomes.
+- Read TLS verification from the shared LLM settings. Disabled or missing verification still blocks subscription requests.
+- Report malformed HTTP error details through framework logging without including upstream bodies or header values. Credential store warnings omit filesystem paths.
+- Load the subscription components by their gem paths.
+
+### Removed
+- Remove the unused `Openai::Translator` and `Provider#translator`. API-key requests already use `lex-llm`'s `OpenAICompatible` adapter.
+- Remove redundant chat and image URL helpers. The shared adapter owns endpoint selection.
+- Remove the unused `Provider#retrieve_model` request path.
+
+## [0.6.8] - 2026-12-18
+
+### Dependencies
+- Require `legion-logging` 1.5.0 or later for native exception reporting in standalone and hosted use.
+
+### Changed
+- Report ChatGPT client version `0.180.0` on subscription inference and account catalog requests.
+- `Helpers::Callable` no longer takes a `logger:`; it logs through `Legion::Logging::Helper`. `disconnect` and `normalize_dispatch_error` accept additional keyword arguments.
+
+### Fixed
+- Use framework logging when a callable disconnects. Report model lookup errors as unhandled when re-raising them.
+- Preserve programming errors during response and stream translation.
+
+## [0.6.7] - 2026-10-29
+
+### Added
+- Native, independently named ChatGPT subscription instances in the existing OpenAI family, with browser PKCE and device login, token-free status, serialized refresh, and logout generation barriers.
+- Configurable `extensions.llm.openai.chatgpt.client_id` with the existing Codex public client ID as its default; browser/device login retain the selected client through code exchange, and refresh uses the configured client.
+- Owner-only durable credential storage, atomic token rotation, account/workspace binding checks, bounded login cancellation/deadlines, and explicit reauthentication state for revoked grants.
+- Subscription Responses translation and incremental SSE decoding through the inherited shared provider/connection funnel, preserving correlated tool calls, encrypted reasoning, usage, terminal state, and safe typed errors.
+- Account-specific exact model discovery and conservative capability/operation evidence; account/workspace quota domains remain stable across access-token rotation.
+- Real local HTTP and signed fleet regression coverage for named bindings, account replacement/logout, unsupported controls, streaming errors/cancellation, and API-key coexistence.
+
+### Changed
+- Require `lex-llm >= 0.8.5`; native subscription catalog/inference requires the shared `extensions.llm.ssl.verify` setting to be explicitly `true`. Its shared default remains `false`.
+- Stop treating Codex subscription bearer tokens as OpenAI API keys. Genuine existing API-key sources and behavior are retained; no external subscription credential import is added.
+- Replace forwarding-only fleet assertions with real signed receiver/provider behavior checks, and document native auth lifecycle, configuration, discovery, and release prerequisites.
+
+### Release Gates
+- CLI integration remains in LegionIO/LegionIO#249; the shared TLS change remains in LegionIO/lex-llm#51.
+- End-to-end tool workflows still require shared-owner fixes for fleet tool-definition rehydration, native tool-loop encrypted reasoning preservation, and client streaming Hash tool fragments. These were reproduced through the real shared boundaries rather than bypassed in this provider.
+- Local fixture verification is not authenticated upstream compatibility proof. Authorized live subscription verification remains outstanding; issue #16 is not closed by this provider implementation alone.
+
 ## [0.6.6] - 2026-08-25
 
 ### Fixed
