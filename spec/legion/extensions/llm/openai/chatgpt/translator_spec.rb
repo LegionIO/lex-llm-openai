@@ -152,15 +152,14 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Translator do
     end
 
     it 'rejects missing completion, failed completion, malformed JSON, and model substitution' do
+      incomplete = { type: 'response.incomplete', response: { id: 'resp_exact', status: 'incomplete' } }
+      replaced = { type: 'response.completed',
+                   response: { id: 'resp_exact', model: 'replacement', status: 'completed', output: [] } }
       cases = [
         "data: [DONE]\n\n",
         "data: {broken}\n\n",
-        "data: #{Legion::JSON.dump(type: 'response.incomplete',
-                                   response: { id: 'resp_exact',
-                                               status: 'incomplete' })}\n\n",
-        "data: #{Legion::JSON.dump(type: 'response.completed',
-                                   response: { id: 'resp_exact', model: 'replacement',
-                                               status: 'completed', output: [] })}\n\n"
+        "data: #{Legion::JSON.dump(incomplete)}\n\n",
+        "data: #{Legion::JSON.dump(replaced)}\n\n"
       ]
       cases.each do |data|
         decoder = described_class.new(model: 'exact-model')

@@ -265,7 +265,7 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
   it 'preserves exact catalog IDs and evidence without fabricating aliases or limits' do
     rows = [{ slug: 'fixture-wm', context_window: 100_000, input_modalities: %w[text image] },
             { id: 'fixture-unknown-limits' }]
-    fixture.reply(body: Legion::JSON.dump(models: rows), content_type: 'application/json')
+    fixture.reply(body: Legion::JSON.dump({ models: rows }), content_type: 'application/json')
     expect(provider.catalog).to eq([rows.first.merge(id: 'fixture-wm'), rows.last])
     expect(fixture.requests.pop[:path]).to eq('/backend-api/codex/models?client_version=0.180.0')
   end
@@ -309,8 +309,8 @@ RSpec.describe Legion::Extensions::Llm::Openai::Chatgpt::Provider do
   end
 
   it 'preserves quota reset facts without exposing upstream body or token text' do
-    body = Legion::JSON.dump(error: { type: 'usage_limit_reached', resets_in_seconds: 120,
-                                      message: 'secret fixture-access' })
+    detail = { type: 'usage_limit_reached', resets_in_seconds: 120, message: 'secret fixture-access' }
+    body = Legion::JSON.dump({ error: detail })
     fixture.reply(body: body, status: 429, content_type: 'application/json',
                   headers: { 'Retry-After' => '90', 'x-codex-primary-used-percent' => '100',
                              'x-codex-primary-reset-at' => '2000000000', 'x-codex-secondary-used-percent' => '20' })
